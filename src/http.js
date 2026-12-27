@@ -25,6 +25,7 @@ export function errorHandler(err, req, res, _next) {
   if (err.type === 'entity.parse.failed') e = new ApiError(400, 'INVALID_JSON', 'Request body is not valid JSON');
   else if (err.type === 'entity.too.large') e = new ApiError(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
   else if (err instanceof URIError) e = new ApiError(400, 'BAD_REQUEST', 'Malformed URL');
+  else if (!(err instanceof ApiError) && err.status >= 400 && err.status < 500) e = new ApiError(err.status, 'BAD_REQUEST', 'Request could not be read');
   else if (!(err instanceof ApiError)) {
     console.error(err);
     e = new ApiError(500, 'INTERNAL_ERROR', 'Something went wrong');

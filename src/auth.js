@@ -60,6 +60,22 @@ export async function seedAdmin() {
   await register({ email: config.adminEmail, password: config.adminPassword, role: 'admin', name: 'Admin' });
 }
 
+// Public logins for reviewers, listed in the README. Only created on test deployments.
+export async function seedDemoUsers() {
+  if (!config.evalEnabled) return;
+  const near = { lat: 12.9716, lng: 77.5946 };
+  const demo = [
+    { role: 'customer', name: 'Demo customer', location: { lat: 12.9816, lng: 77.6046 } },
+    { role: 'restaurant', name: 'Demo restaurant', location: near },
+    { role: 'rider', name: 'Demo rider', capacity: 2 },
+    { role: 'admin', name: 'Demo admin' },
+  ];
+  for (const user of demo) {
+    const address = `${user.role}@demo.tomato.live`;
+    if (!(await redis.exists(keys.email(address)))) await register({ email: address, password: 'tomato-demo-1', ...user });
+  }
+}
+
 const email = z.string().trim().toLowerCase().pipe(z.email());
 const registerSchema = z.object({
   email,
