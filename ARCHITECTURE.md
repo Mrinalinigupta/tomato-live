@@ -27,6 +27,35 @@ One Node process runs the API, the worker and the SSE gateway. They share nothin
 | `src/payments.js` | Webhook signature and processing |
 | `src/support.js` | Support tools, optional LLM, delay reasons |
 
+## Data model
+
+| Redis key | Type | Holds |
+|---|---|---|
+| `user:{id}` | hash | role, name, location, rider capacity, password hash |
+| `email:{email}` | string | user id |
+| `order:{id}` | hash | status, payment status, total, items, pickup, drop, rider, timestamps |
+| `order:{id}:events` | list | timeline of everything that happened |
+| `order:{id}:tried` | set | riders already asked in this round |
+| `offer:{id}` | hash | order, rider, status, expiry |
+| `rider:{id}:orders` | set | active orders |
+| `rider:{id}:offers` | sorted set | open offers by expiry |
+| `rider:{id}:loc` | hash | latest position and time |
+| `riders:geo` | geo | position of every online rider |
+| `riders:seen` | sorted set | last ping time per rider |
+| `dispatch:queue` | sorted set | orders waiting, by due time |
+| `idem:{customer}:{key}` | hash | body hash and order id |
+| `payevent:{id}` | string | processed payment event |
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| Redis as the only store | One place for atomic dispatch rules, fast | Weaker durability than Postgres |
+| One offer at a time | Simple, no riders racing each other | A silent rider costs up to 30 seconds |
+| SSE, not WebSocket | Simple, reconnects by itself | One direction only |
+| One deployable | Easy to run and deploy | API and worker share one CPU |
+| Polling every 100 ms | Crash-safe with a plain sorted set | A few idle Redis calls per second |
+
 ## Why Redis with Lua
 
 Dispatch needs three things at the same moment: who is near, who has room, and is this order still free. If those are separate queries, two workers can both read "free" and both assign. Redis runs a Lua script from start to finish with nothing in between, so the check and the write are one step. Redis GEO also gives the nearest-rider search in the same place.

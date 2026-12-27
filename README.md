@@ -4,6 +4,33 @@ Backend for food order dispatch and live tracking. When food is ready, the neare
 
 **Stack:** Node.js 22, Express 5, Redis (GEO, Lua scripts, pub/sub), JWT, Server-Sent Events. One deployable with a background worker. Design decisions are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+**Live:** https://tomato-live-5o4z.onrender.com (API docs at `/docs`)
+
+## Test logins
+
+`POST /api/auth/login` with one of these. The password is `tomato-demo-1` for all of them. They exist only when `EVAL_HOOKS_ENABLED=true` and hold demo data only.
+
+| Role | Email |
+|---|---|
+| Customer | `customer@demo.tomato.live` |
+| Restaurant | `restaurant@demo.tomato.live` |
+| Rider | `rider@demo.tomato.live` |
+| Admin | `admin@demo.tomato.live` |
+
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 Auth, roles, validation, one error format | Done |
+| M2 State machine, idempotent creation | Done |
+| M3 Rider locations, offline after 60 s | Done, Redis GEO |
+| M4 Dispatch, 30 s offers, race safety | Done |
+| M5 Live tracking with ETA | Done, SSE |
+| M6 Signed payment webhook | Done |
+| M7 AI support and delay reasons | Done with tool-backed templates; the LLM path is built and tested against a mock, but no key is set on the live deployment |
+| G1 Race tests, G2 simulator | Done: `test/`, `scripts/simulate.js` |
+| Bonus: batching, surge, rate limiting | Done |
+
 ## Run it
 
 You need Node 22+ and Redis 6.2+.
@@ -19,6 +46,8 @@ npm test                                                  # integration tests, u
 npm run simulate                                          # 100 riders, 200 orders in 60 s
 node scripts/simulate.js http://localhost:3000 100 300 120   # the brief's load
 ```
+
+Result of the brief's load on one machine with a local Redis: 300 of 300 orders delivered, 0 double assignments, 0 riders over capacity, READY to accepted in 0.6 s (median) and 1.1 s (p95).
 
 **Deploy:** in Render choose New → Blueprint and pick this repo. `render.yaml` creates the web service and Redis.
 
@@ -72,6 +101,8 @@ stream.onmessage = (e) => console.log(JSON.parse(e.data));
 
 ## Configuration
 
+See `.env.example`. Variables are read from the environment; with a `.env` file, run `node --env-file=.env src/server.js`.
+
 | Variable | Default | |
 |---|---|---|
 | `REDIS_URL` | `redis://127.0.0.1:6379` | |
@@ -87,3 +118,12 @@ stream.onmessage = (e) => console.log(JSON.parse(e.data));
 - There is no menu service, so item prices come from the request.
 - ETA uses straight-line distance × 1.3 at 22 km/h, not real roads or traffic.
 - Without `LLM_API_KEY`, support answers come from templates filled by the same tools. The `engine` field says which was used.
+
+## AI usage log
+
+| Tool | Used for |
+|---|---|
+| Claude (Anthropic) | Architecture, code, tests, simulator and documentation, generated from the project brief |
+| Claude (Anthropic) | Running the tests and load simulation, and checking the live deployment |
+
+I set up the repository and the Render deployment, and directed the work.
